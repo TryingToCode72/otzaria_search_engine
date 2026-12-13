@@ -713,11 +713,11 @@ pub(crate) fn query_word_spans(query: &str) -> Vec<(String, u32, u32)> {
 /// gluing `"אשר־שמע"` into one word before `split_query_words` gets to treat
 /// the maqaf as a word break.
 pub(crate) fn normalize_for_index(text: &str) -> String {
-    fold_presentation_forms(text)
+    let folded: String = fold_presentation_forms(text)
         .chars()
         .filter(|c| !is_word_mark(*c))
-        .collect::<String>()
-        .to_lowercase()
+        .collect::<String>();
+    crate::fast_lowercase::str_to_lowercase(&folded)
 }
 
 // ── Hebrew character classes & folding ──────────────────────────────────────
@@ -2873,7 +2873,7 @@ fn build_word_regex_vocalized(
 /// forms and lowercases but KEEPS attached marks — the vocalized analog of
 /// [`normalize_for_index`].
 pub(crate) fn normalize_for_index_vocalized(text: &str) -> String {
-    fold_presentation_forms(text).to_lowercase()
+    crate::fast_lowercase::str_to_lowercase(&fold_presentation_forms(text))
 }
 
 // ── Relevance tiers ────────────────────────────────────────────────────────

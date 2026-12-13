@@ -38,7 +38,7 @@ use tantivy::query::{Query, RegexPhraseQuery};
 use tantivy::schema::Value;
 use tantivy::snippet::SnippetGenerator as TantivySnippetGenerator;
 use tantivy::tokenizer::{
-    LowerCaser, RemoveLongFilter, TextAnalyzer, TokenStream, RAW_TOKENIZER_NAME,
+    RemoveLongFilter, TextAnalyzer, TokenStream, RAW_TOKENIZER_NAME,
 };
 use tantivy::{doc, DocAddress, IndexReader, IndexWriter, Order, ReloadPolicy, Score, Searcher};
 use tantivy::{schema::*, Index};
@@ -6323,7 +6323,7 @@ fn register_hebrew_tokenizers_with(index: &Index, index_twins: bool) {
                 keep_marks,
             })
             .filter(RemoveLongFilter::limit(MAX_TOKEN_BYTES))
-            .filter(LowerCaser)
+            .filter(crate::fast_lowercase::FastLowerCaser)
         };
         if let Some(scan_name) = scan_analyzer_name(name) {
             let scan = analyzer().filter(crate::hydration::StopOnCancel).build();

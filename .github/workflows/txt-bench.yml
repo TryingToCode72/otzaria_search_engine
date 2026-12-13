@@ -81,6 +81,15 @@ jobs:
           name: txt-bench
           path: out/
 
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - name: Engine unit tests (release)
+        working-directory: rust
+        run: cargo test --release --lib 2>&1 | tail -60
+
   profile:
     if: contains(github.event.head_commit.message, '[profile]') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -126,6 +135,8 @@ jobs:
             $PERF report -i prof/$k.data --stdio --children --sort symbol --percent-limit 2 -g none 2>/dev/null | head -150 > prof/$k-children.txt
             $PERF report -i prof/$k.data --stdio --no-children --sort dso --percent-limit 0.5 -g none 2>/dev/null | head -30 > prof/$k-dso.txt
             $PERF report -i prof/$k.data --stdio --no-children --sort comm --percent-limit 0.5 -g none 2>/dev/null | head -30 > prof/$k-threads.txt
+            $PERF report -i prof/$k.data --stdio --no-children --sort comm,symbol --percent-limit 0.3 -g none 2>/dev/null | head -150 > prof/$k-thread-symbols.txt
+            $PERF report -i prof/$k.data --stdio --no-children --sort symbol --percent-limit 3 -g caller,0.5,callee,function,percent --max-stack 12 2>/dev/null | head -1500 > prof/$k-callers.txt
           done
           rm prof/*.data
           cat prof/t.jsonl

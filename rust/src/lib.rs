@@ -17,6 +17,8 @@ mod derived_columns;
 mod display_highlight;
 mod doc_store;
 mod first_hit;
+// Lowercasing without Unicode table lookups for caseless (Hebrew) text.
+mod fast_lowercase;
 #[cfg(feature = "flutter-bridge")]
 mod frb_generated;
 mod highlight_cache;

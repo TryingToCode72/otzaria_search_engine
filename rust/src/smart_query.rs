@@ -10,7 +10,7 @@ use crate::{
     display_highlight, highlight_cache::DisplayPattern, highlight_matcher::PreparedHighlightMatcher,
 };
 use otzaria_semantic_search::hybrid::ranking::quoted_phrases;
-use tantivy::tokenizer::{LowerCaser, RemoveLongFilter, TextAnalyzer, TokenStream};
+use tantivy::tokenizer::{RemoveLongFilter, TextAnalyzer, TokenStream};
 
 /// The app's `holyNameForPlaceholderWord`: a whole word, with up to two prefixes.
 pub(crate) fn alternative(word: &str) -> Option<String> {
@@ -79,7 +79,7 @@ fn display_tokens(query: &str) -> Vec<String> {
         .filter(RemoveLongFilter::limit(
             crate::api::search_engine::MAX_TOKEN_BYTES,
         ))
-        .filter(LowerCaser)
+        .filter(crate::fast_lowercase::FastLowerCaser)
         .build();
     let mut stream = analyzer.token_stream(query);
     let mut words = Vec::new();
