@@ -11774,12 +11774,11 @@ impl SearchEngine {
         source_hash: Option<u64>,
     ) -> Result<u32> {
         self.ensure_write_access()?;
-        let text = match String::from_utf8_lossy(&text) {
-            std::borrow::Cow::Borrowed(_) => {
-                // Valid UTF-8 — take ownership without re-copying.
-                unsafe { String::from_utf8_unchecked(text) }
-            }
-            std::borrow::Cow::Owned(fixed) => fixed,
+        // `from_utf8` validates faster than `from_utf8_lossy`'s chunk scan; only invalid
+        // text takes the lossy path, with the same result as before.
+        let text = match String::from_utf8(text) {
+            Ok(text) => text,
+            Err(invalid) => String::from_utf8_lossy(invalid.as_bytes()).into_owned(),
         };
         self.add_text_book_impl(
             TextBookMeta {

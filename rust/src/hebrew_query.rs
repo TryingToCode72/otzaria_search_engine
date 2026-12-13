@@ -937,7 +937,17 @@ pub fn options_vocalized_flags(
 /// גופנים רבים חסרים את הגליפים האלה (יִ הוצגה כ"?") ומילון הטרמים לעולם
 /// אינו מכיל אותם, ולכן גם התצוגה וגם הטוקנים מפרקים אותם לאות + סימן.
 /// מחזיר `None` לתו רגיל. U+FB29 (סימן פלוס חלופי) נשאר כמות שהוא.
+/// Every char this folds lies in U+FB1D–U+FB4F; anything else returns at once.
+#[inline]
 pub(crate) fn fold_presentation_form(c: char) -> Option<&'static str> {
+    if !matches!(c, '\u{FB1D}'..='\u{FB4F}') {
+        return None;
+    }
+    fold_presentation_form_table(c)
+}
+
+#[inline(never)]
+fn fold_presentation_form_table(c: char) -> Option<&'static str> {
     Some(match c {
         '\u{FB1D}' => "\u{05D9}\u{05B4}",
         '\u{FB1E}' => "", // varika — סימן צמוד ללא פירוק, מושמט

@@ -160,6 +160,10 @@ fn push_gershayim_deduped(text: &mut String) {
 /// כמות-שהוא ולכן אינו כאן.
 #[inline]
 fn needs_normalising(c: char) -> bool {
+    // Hebrew letters and ASCII letters/digits are none of the classes below.
+    if is_hebrew_letter(c) || c.is_ascii_alphanumeric() {
+        return false;
+    }
     is_word_mark(c)
         || is_transparent(c)
         || is_geresh(c)
