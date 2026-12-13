@@ -3,6 +3,8 @@ name: Txt library benchmark (base vs candidate)
 # Builds two engine revisions, indexes the same real Otzaria .txt library with each and
 # runs the same searches; fails when any search result differs.
 on:
+  push:
+    branches: [faster-search]
   workflow_dispatch:
     inputs:
       base:
@@ -31,7 +33,7 @@ jobs:
           path: cand
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.base }}
+          ref: ${{ inputs.base || 'txt-bench-base' }}
           path: base
       - name: Library
         env:
@@ -53,10 +55,10 @@ jobs:
       - name: Index and search
         env:
           OTZ_BENCH_LIB: /tmp/lib
-          OTZ_BENCH_EVERY: ${{ inputs.every }}
+          OTZ_BENCH_EVERY: ${{ inputs.every || '4' }}
           OTZ_BENCH_SAMPLES: '5'
         run: |
-          for round in $(seq 1 ${{ inputs.rounds }}); do
+          for round in $(seq 1 ${{ inputs.rounds || '2' }}); do
             for t in base cand; do
               mkdir -p out/$t
               OTZ_BENCH_INDEX=/tmp/idx-$t OTZ_BENCH_OUT=$PWD/out/$t/timings.jsonl \
