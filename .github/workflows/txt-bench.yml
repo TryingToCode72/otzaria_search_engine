@@ -80,3 +80,57 @@ jobs:
         with:
           name: txt-bench
           path: out/
+
+  profile:
+    if: contains(github.event.head_commit.message, '[profile]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: cand
+      - name: Library
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R otzaria/otzaria-library --pattern otzaria_latest.zip -D /tmp/dl
+          mkdir -p /tmp/lib && cd /tmp/lib && unzip -q /tmp/dl/otzaria_latest.zip '*.txt' && rm /tmp/dl/otzaria_latest.zip
+      - name: perf
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq linux-tools-common linux-tools-$(uname -r) || sudo apt-get install -yq linux-tools-generic
+          sudo sysctl kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          which perf || ls /usr/lib/linux-tools/*/perf
+      - name: Build
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+          RUSTFLAGS: -C force-frame-pointers=yes
+        run: |
+          cd cand/rust && cargo test --release --lib --no-run --message-format=json 2>/dev/null \
+            | python3 -c "import sys,json
+          for l in sys.stdin:
+              m=json.loads(l)
+              if m.get('reason')=='compiler-artifact' and m.get('executable') and m['target']['name']=='search_engine' and m['profile']['test']: print(m['executable'])" > ../../cand.exe
+          cat ../../cand.exe
+      - name: Profile
+        env:
+          OTZ_BENCH_LIB: /tmp/lib
+          OTZ_BENCH_EVERY: ${{ inputs.every || '4' }}
+          OTZ_BENCH_SAMPLES: '3'
+        run: |
+          PERF=$(which perf || ls /usr/lib/linux-tools/*/perf | head -1)
+          mkdir -p prof
+          OTZ_BENCH_INDEX=/tmp/idx OTZ_BENCH_OUT=$PWD/prof/t.jsonl $PERF record -F 499 -g -o prof/index.data -- $(cat cand.exe) txt_bench_index --ignored --test-threads=1 >/dev/null
+          OTZ_BENCH_INDEX=/tmp/idx OTZ_BENCH_OUT=$PWD/prof/t.jsonl OTZ_BENCH_RESULTS=/tmp/r.json $PERF record -F 999 -g -o prof/search.data -- $(cat cand.exe) txt_bench_search --ignored --test-threads=1 >/dev/null
+          for k in index search; do
+            $PERF report -i prof/$k.data --stdio --no-children --sort symbol --percent-limit 0.5 -g none 2>/dev/null | head -120 > prof/$k-self.txt
+            $PERF report -i prof/$k.data --stdio --children --sort symbol --percent-limit 2 -g none 2>/dev/null | head -150 > prof/$k-children.txt
+            $PERF report -i prof/$k.data --stdio --no-children --sort dso --percent-limit 0.5 -g none 2>/dev/null | head -30 > prof/$k-dso.txt
+            $PERF report -i prof/$k.data --stdio --no-children --sort comm --percent-limit 0.5 -g none 2>/dev/null | head -30 > prof/$k-threads.txt
+          done
+          rm prof/*.data
+          cat prof/t.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: txt-profile
+          path: prof/
