@@ -19,6 +19,8 @@ mod doc_store;
 mod first_hit;
 // Lowercasing without Unicode table lookups for caseless (Hebrew) text.
 mod fast_lowercase;
+// tantivy's snippet generator without its per-token lowercasing.
+mod fast_snippet;
 #[cfg(feature = "flutter-bridge")]
 mod frb_generated;
 mod highlight_cache;

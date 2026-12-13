@@ -36,7 +36,7 @@ use tantivy::query::{
 };
 use tantivy::query::{Query, RegexPhraseQuery};
 use tantivy::schema::Value;
-use tantivy::snippet::SnippetGenerator as TantivySnippetGenerator;
+use crate::fast_snippet::FastSnippetGenerator;
 use tantivy::tokenizer::{
     RemoveLongFilter, TextAnalyzer, TokenStream, RAW_TOKENIZER_NAME,
 };
@@ -131,13 +131,13 @@ impl std::ops::Deref for SearchText {
 }
 
 struct SnippetGenerator {
-    inner: TantivySnippetGenerator,
+    inner: FastSnippetGenerator,
     bold_terms: HashSet<String>,
     analyzer: &'static str,
 }
 
 impl std::ops::Deref for SnippetGenerator {
-    type Target = TantivySnippetGenerator;
+    type Target = FastSnippetGenerator;
 
     fn deref(&self) -> &Self::Target {
         &self.inner
@@ -21260,12 +21260,7 @@ impl SearchEngine {
             HashSet::new()
         };
         Ok(SnippetGenerator {
-            inner: TantivySnippetGenerator::new(
-                terms_text,
-                tokenizer,
-                text_field,
-                hl.max_chars as usize,
-            ),
+            inner: FastSnippetGenerator::new(terms_text, tokenizer, hl.max_chars as usize),
             bold_terms,
             analyzer,
         })
