@@ -24715,3 +24715,7 @@ mod search_responsiveness_tests;
 #[cfg(test)]
 #[path = "../corpus_performance.rs"]
 mod corpus_performance;
+
+#[cfg(test)]
+#[path = "../txt_bench.rs"]
+mod txt_bench;

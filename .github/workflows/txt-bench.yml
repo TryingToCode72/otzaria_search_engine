@@ -1,0 +1,80 @@
+name: Txt library benchmark (base vs candidate)
+
+# Builds two engine revisions, indexes the same real Otzaria .txt library with each and
+# runs the same searches; fails when any search result differs.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Baseline ref
+        required: true
+        default: txt-bench-base
+      every:
+        description: Keep every n-th book of the library
+        required: true
+        default: '4'
+      rounds:
+        description: Indexing rounds per revision
+        required: true
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: cand
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.base }}
+          path: base
+      - name: Library
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R otzaria/otzaria-library --pattern otzaria_latest.zip -D /tmp/dl
+          mkdir -p /tmp/lib && cd /tmp/lib && unzip -q /tmp/dl/otzaria_latest.zip '*.txt' && rm /tmp/dl/otzaria_latest.zip
+          find /tmp/lib -name '*.txt' | wc -l; du -sh /tmp/lib
+      - name: Build both
+        run: |
+          for t in base cand; do
+            (cd $t/rust && cargo test --release --lib --no-run --message-format=json 2>/dev/null \
+              | python3 -c "import sys,json
+          for l in sys.stdin:
+              m=json.loads(l)
+              if m.get('reason')=='compiler-artifact' and m.get('executable') and m['target']['name']=='search_engine' and m['profile']['test']: print(m['executable'])" > ../../$t.exe)
+            cat $t.exe; test -s $t.exe
+          done
+      - name: Index and search
+        env:
+          OTZ_BENCH_LIB: /tmp/lib
+          OTZ_BENCH_EVERY: ${{ inputs.every }}
+          OTZ_BENCH_SAMPLES: '5'
+        run: |
+          for round in $(seq 1 ${{ inputs.rounds }}); do
+            for t in base cand; do
+              mkdir -p out/$t
+              OTZ_BENCH_INDEX=/tmp/idx-$t OTZ_BENCH_OUT=$PWD/out/$t/timings.jsonl \
+                $(cat $t.exe) txt_bench_index --ignored --nocapture --test-threads=1 | grep '"kind"'
+            done
+          done
+          for round in 1 2; do
+            for t in base cand; do
+              rm -f out/$t/timings.jsonl.search
+              OTZ_BENCH_INDEX=/tmp/idx-$t OTZ_BENCH_OUT=$PWD/out/$t/search-$round.jsonl OTZ_BENCH_RESULTS=$PWD/out/$t/results.json \
+                $(cat $t.exe) txt_bench_search --ignored --nocapture --test-threads=1 | grep search_summary
+            done
+          done
+          for t in base cand; do cat out/$t/search-2.jsonl >> out/$t/timings.jsonl; done
+      - name: Compare
+        run: python3 cand/tool/txt_bench/compare.py out/base out/cand | tee out/compare.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: txt-bench
+          path: out/
