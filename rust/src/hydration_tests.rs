@@ -414,15 +414,17 @@ fn huge_line_scans_stop_once_the_search_is_cancelled() {
     // Bold painting needs bold terms; the plain generator has none, so it finds nothing.
     assert_eq!(scan(), (true, true, false));
     let raised = Arc::new(AtomicBool::new(true));
-    let (cut_short, cancelled_bytes) = crate::allocation_counter::allocated(|| {
+    // Counted in tokens, not bytes: the snippet scan no longer allocates per token, so a
+    // whole 1 MiB scan allocates about as little as a cancelled one.
+    let (cut_short, cancelled_tokens) = crate::hydration::scanned_tokens(|| {
         let _scope = crate::hydration::scan_scope(&LexicalFlag::shared(&raised));
         scan()
     });
     assert_eq!(cut_short, (false, false, false));
-    let (_, full_bytes) = crate::allocation_counter::allocated(scan);
+    let (_, full_tokens) = crate::hydration::scanned_tokens(scan);
     assert!(
-        cancelled_bytes * 4 < full_bytes,
-        "{cancelled_bytes} vs {full_bytes}"
+        cancelled_tokens * 4 < full_tokens,
+        "{cancelled_tokens} vs {full_tokens}"
     );
     // A scope that was never raised changes nothing.
     let lowered = Arc::new(AtomicBool::new(false));

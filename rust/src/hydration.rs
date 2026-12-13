@@ -254,6 +254,20 @@ impl Tokenizer for Cancellable {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tokens the cancellable streams of this thread produced, for tests.
+    pub(crate) static SCANNED_TOKENS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The tokens the cancellable streams produce while `f` runs on this thread.
+#[cfg(test)]
+pub(crate) fn scanned_tokens<T>(f: impl FnOnce() -> T) -> (T, u64) {
+    let before = SCANNED_TOKENS.with(|n| n.get());
+    let out = f();
+    (out, SCANNED_TOKENS.with(|n| n.get()) - before)
+}
+
 pub(crate) struct CancellableStream<S> {
     inner: S,
     flag: Option<LexicalFlag>,
@@ -284,7 +298,12 @@ impl<S: TokenStream> TokenStream for CancellableStream<S> {
                 }
             }
         }
-        self.inner.advance()
+        let more = self.inner.advance();
+        #[cfg(test)]
+        if more {
+            SCANNED_TOKENS.with(|n| n.set(n.get() + 1));
+        }
+        more
     }
 
     fn token(&self) -> &Token {
